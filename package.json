@@ -1,0 +1,16 @@
+{
+  "name": "medicore",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MediCore hospital, appointment and patient care management platform",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "check": "npm run check --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

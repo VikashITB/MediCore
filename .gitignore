@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+**/node_modules/
+.pnp/
+.pnp.*
+
+# Build and coverage output
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Logs and local tooling
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local database volumes
+postgres-data/
