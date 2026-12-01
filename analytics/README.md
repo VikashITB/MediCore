@@ -48,4 +48,4 @@ $body = @{ appointments = @(
 Invoke-RestMethod -Uri http://localhost:8000/api/analytics/appointment-utilization -Method Post -Headers $headers -ContentType "application/json" -Body $body
 ```
 
-When containerized, the Express API can call `http://analytics:8000/api/analytics/...` on the shared Docker Compose network and pass the configured `X-API-Key`. No live Express integration is required for this demo module; the service remains independently runnable.
+When containerized, the Express API calls `http://analytics:8000/api/analytics/appointment-utilization` through the authenticated proxy at `POST /api/analytics/appointment-utilization`. The API owns the internal key and applies a configurable timeout; the browser never receives the analytics secret.

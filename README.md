@@ -1,6 +1,6 @@
 # MediCore
 
-MediCore is a hospital, appointment and patient care management platform being developed as a capstone project. The initial repository checkpoint contains the project scaffold and engineering documentation only; application workflows will be added in subsequent modules.
+MediCore is an educational hospital, appointment and patient-care management platform capstone. It includes a role-aware Next.js frontend, security-focused Express API, PostgreSQL system of record, and synthetic FastAPI analytics service.
 
 ## Architecture
 
@@ -22,7 +22,7 @@ PostgreSQL will be the primary system of record. The API will enforce authentica
 - Testing: Jest, Supertest and React Testing Library
 - Operations: Pino logging, Docker Compose, GitHub Actions, OpenAPI/Swagger and Postman
 
-## Planned project modules
+## Repository modules
 
 - `apps/web` — responsive Next.js user interface
 - `apps/api` — Express REST API and backend security controls
@@ -129,10 +129,34 @@ npm.cmd run build --workspace @medicore/web
 
 Known limitations: the backend currently has no patient-list, invoice, encounter-list or appointment-provider display endpoint, so the UI uses authorized UUID lookup and honest unavailable states where needed.
 
+## Docker full-stack startup
+
+Copy the root environment template, set a local JWT secret, and start all services:
+
+```powershell
+Copy-Item .env.example .env
+# Edit .env and set JWT_ACCESS_SECRET to a random value of at least 32 characters.
+docker compose up --build
+```
+
+The web app is at `http://localhost:3000`, the API at `http://localhost:4000`, and analytics is internal-only at `analytics:8000`. PostgreSQL is intentionally not published by Compose; the named volume is `medicore-postgres-data`. The API container waits for healthy PostgreSQL and analytics services, runs migrations and applies the synthetic seed before starting.
+
+## API documentation and CI
+
+- OpenAPI: [docs/api/openapi.yaml](docs/api/openapi.yaml)
+- Postman collection: [docs/api/postman-collection.json](docs/api/postman-collection.json)
+- CI workflow: [.github/workflows/ci.yml](.github/workflows/ci.yml)
+- Assessment coverage: [docs/assessment/coverage-matrix.md](docs/assessment/coverage-matrix.md)
+- Submission evidence: [docs/assessment/evidence-checklist.md](docs/assessment/evidence-checklist.md)
+
+The CI workflow runs database migration/seed/verification, API typecheck/build/tests, frontend typecheck/tests/build, Python tests/compile checks, Compose validation and Docker builds on pushes and pull requests.
+
 ## Synthetic analytics service
 
 The FastAPI analytics service is in `analytics/`. It provides API-key-protected appointment utilization, wait-time, laboratory turnaround and non-clinical population summaries. See [analytics/README.md](analytics/README.md) for setup and PowerShell examples. All analytics data must be synthetic.
 
 ## Security and data disclaimer
+
+The demonstrated security controls are implemented for the covered workflows. This project makes no healthcare regulatory compliance or clinical-use claim.
 
 MediCore is an educational capstone project and is not a production medical system. Development and demonstration data must be synthetic only. Never commit passwords, tokens, connection strings or real patient information. Security controls—including server-side role and record authorization, consent enforcement, refresh-token rotation, append-only audit logging and database-enforced appointment conflict prevention—are planned requirements for the implementation modules.

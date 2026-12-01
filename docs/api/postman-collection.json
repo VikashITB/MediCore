@@ -1,0 +1,13 @@
+{
+  "info": { "name": "MediCore API", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json" },
+  "variable": [{ "key": "baseUrl", "value": "http://localhost:4000" }, { "key": "accessToken", "value": "" }, { "key": "patientId", "value": "30000000-0000-0000-0000-000000000001" }, { "key": "providerId", "value": "40000000-0000-0000-0000-000000000001" }, { "key": "departmentId", "value": "10000000-0000-0000-0000-000000000001" }],
+  "item": [
+    { "name": "Login", "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"email\": \"demo.reception@medicore.test\",\n  \"password\": \"Password123!\"\n}" }, "url": "{{baseUrl}}/api/auth/login" } },
+    { "name": "Appointments", "item": [
+      { "name": "List", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/appointments?page=1&pageSize=20" } },
+      { "name": "Book", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"providerId\": \"{{providerId}}\",\n  \"departmentId\": \"{{departmentId}}\",\n  \"startsAt\": \"2030-01-09T09:00:00Z\",\n  \"endsAt\": \"2030-01-09T09:30:00Z\",\n  \"reason\": \"DEMO booking\"\n}" }, "url": "{{baseUrl}}/api/appointments" } }
+    ] },
+    { "name": "Patient access denial example", "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }], "url": "{{baseUrl}}/api/patients/30000000-0000-0000-0000-000000000003/clinical" } },
+    { "name": "Analytics proxy", "request": { "method": "POST", "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }], "body": { "mode": "raw", "raw": "{\"appointments\":[{\"appointment_id\":\"DEMO-1\",\"status\":\"completed\"}]}" }, "url": "{{baseUrl}}/api/analytics/appointment-utilization" } }
+  ]
+}

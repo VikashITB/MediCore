@@ -1,21 +1,68 @@
 services:
   postgres:
-    image: postgres:16
-    container_name: medicore-postgres
+    image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: medicore
-      POSTGRES_USER: medicore
-      POSTGRES_PASSWORD: medicore
-    ports:
-      - "5433:5432"
-    volumes:
-      - medicore-postgres-data:/var/lib/postgresql/data
+      POSTGRES_DB: ${POSTGRES_DB:-medicore}
+      POSTGRES_USER: ${POSTGRES_USER:-medicore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-medicore}
+    volumes: [medicore-postgres-data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U medicore -d medicore"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
+      retries: 20
+    networks: [medicore]
+  analytics:
+    build: { context: ., dockerfile: analytics/Dockerfile }
+    restart: unless-stopped
+    environment:
+      ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:-demo-analytics-key-change-me}
+      ANALYTICS_ENV: ${ANALYTICS_ENV:-development}
+    expose: ["8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
       retries: 10
-
+    networks: [medicore]
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-medicore}:${POSTGRES_PASSWORD:-medicore}@postgres:5432/${POSTGRES_DB:-medicore}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Set JWT_ACCESS_SECRET in .env}
+      JWT_ISSUER: ${JWT_ISSUER:-medicore-api}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-medicore-web}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:-900}
+      REFRESH_TOKEN_TTL_DAYS: ${REFRESH_TOKEN_TTL_DAYS:-30}
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      ANALYTICS_BASE_URL: http://analytics:8000
+      ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:-demo-analytics-key-change-me}
+    depends_on:
+      postgres: { condition: service_healthy }
+      analytics: { condition: service_healthy }
+    ports: ["4000:4000"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks: [medicore]
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args: { NEXT_PUBLIC_API_BASE_URL: "${NEXT_PUBLIC_API_BASE_URL:-http://localhost:4000}" }
+    environment: { NEXT_PUBLIC_API_BASE_URL: "${NEXT_PUBLIC_API_BASE_URL:-http://localhost:4000}" }
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ["3000:3000"]
+    networks: [medicore]
 volumes:
   medicore-postgres-data:
+networks:
+  medicore:
+    driver: bridge

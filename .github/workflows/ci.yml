@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: medicore
+          POSTGRES_USER: medicore
+          POSTGRES_PASSWORD: medicore
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U medicore -d medicore"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://medicore:medicore@localhost:5433/medicore
+      JWT_ACCESS_SECRET: development-only-secret-change-me-please-123456
+      ANALYTICS_API_KEY: demo-analytics-key-change-me
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run db:verify
+      - run: npm run typecheck --workspace @medicore/api
+      - run: npm run build --workspace @medicore/api
+      - run: npm test --workspace @medicore/api -- --runInBand
+      - run: npm run typecheck --workspace @medicore/web
+      - run: npm test --workspace @medicore/web -- --runInBand
+      - run: npm run build --workspace @medicore/web
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11', cache: pip, cache-dependency-path: analytics/requirements.txt }
+      - run: python -m pip install -r analytics/requirements.txt
+      - run: python -m pytest analytics/tests -q
+      - run: python -m compileall -q analytics
+      - run: docker compose config
+      - run: docker build -f apps/api/Dockerfile .
+      - run: docker build -f apps/web/Dockerfile .
+      - run: docker build -f analytics/Dockerfile .

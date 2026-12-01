@@ -10,6 +10,10 @@ const schema = z.object({
   JWT_AUDIENCE: z.string().default('medicore-web'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  WEB_ORIGIN: z.string().url().default('http://localhost:3000'),
+  ANALYTICS_BASE_URL: z.string().url().default('http://localhost:8000'),
+  ANALYTICS_API_KEY: z.string().min(20).default('demo-analytics-key-change-me'),
+  ANALYTICS_TIMEOUT_MS: z.coerce.number().int().positive().max(30000).default(5000),
 });
 
 export const config = schema.parse({
