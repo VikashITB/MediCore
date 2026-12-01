@@ -1,0 +1,3 @@
+export function LoadingState({ label = 'Loading data…' }: { label?: string }) { return <div className="card animate-pulse text-sm text-slate-500">{label}</div>; }
+export function EmptyState({ title, description }: { title: string; description: string }) { return <div className="card border-dashed text-center"><p className="font-semibold text-slate-700">{title}</p><p className="mt-1 text-sm text-slate-500">{description}</p></div>; }
+export function ErrorState({ message = 'The data could not be loaded.' }: { message?: string }) { return <div role="alert" className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">{message}</div>; }

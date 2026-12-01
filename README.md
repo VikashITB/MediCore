@@ -95,6 +95,40 @@ Implemented API groups include appointment booking/listing/cancellation/status, 
 
 Receptionists can manage appointment and demographic workflows but cannot access clinical notes or prescriptions. Billing staff cannot access clinical workflows, lab technicians are limited to lab processing, and administrators do not automatically bypass patient-record protections.
 
+## Frontend workspace
+
+The role-aware Next.js frontend lives in `apps/web`. Configure its API origin and start it with:
+
+```powershell
+Copy-Item apps/web/.env.example apps/web/.env.local
+npm.cmd run dev --workspace @medicore/web
+```
+
+The frontend uses the authenticated API for login, refresh-token rotation, logout, appointments, authorized patient lookup, clinical record access, prescriptions and laboratory workflows. Tokens are kept in session storage because the current API requires bearer-token authentication; they are cleared on logout or failed refresh. Billing is intentionally shown as unavailable until invoice endpoints exist.
+
+Supported navigation roles are Admin, Doctor, Nurse, Receptionist, Lab Technician, Billing Staff and Patient. Receptionist and billing users do not receive clinical or prescription navigation, while lab technicians receive the laboratory queue and result-entry workflow.
+
+Verified synthetic demo accounts use the password `Password123!`:
+
+| Role | Email |
+| --- | --- |
+| Admin | `demo.admin@medicore.test` |
+| Doctor | `demo.doctor1@medicore.test` |
+| Nurse | `demo.nurse@medicore.test` |
+| Receptionist | `demo.reception@medicore.test` |
+| Lab Technician | `demo.lab@medicore.test` |
+| Billing Staff | `demo.billing@medicore.test` |
+
+Frontend checks:
+
+```powershell
+npm.cmd run typecheck --workspace @medicore/web
+npm.cmd test --workspace @medicore/web -- --runInBand
+npm.cmd run build --workspace @medicore/web
+```
+
+Known limitations: the backend currently has no patient-list, invoice, encounter-list or appointment-provider display endpoint, so the UI uses authorized UUID lookup and honest unavailable states where needed.
+
 ## Synthetic analytics service
 
 The FastAPI analytics service is in `analytics/`. It provides API-key-protected appointment utilization, wait-time, laboratory turnaround and non-clinical population summaries. See [analytics/README.md](analytics/README.md) for setup and PowerShell examples. All analytics data must be synthetic.

@@ -1,0 +1,4 @@
+import { ReceiptText } from 'lucide-react';
+import { EmptyState } from '@/components/States';
+
+export default function BillingPage() { return <div className="space-y-7"><div><h1 className="text-3xl font-bold text-slate-900">Billing</h1><p className="mt-2 text-sm text-slate-500">Financial operations workspace.</p></div><div className="card"><div className="flex items-center gap-3"><div className="rounded-xl bg-brand-50 p-3 text-brand-600"><ReceiptText /></div><div><h2 className="font-bold text-slate-900">Invoice API unavailable</h2><p className="mt-1 text-sm text-slate-500">The current backend does not expose invoice listing or detail endpoints, so no financial records are displayed here.</p></div></div></div><EmptyState title="No billing data connected" description="Implement invoice endpoints before adding billing metrics or records." /></div>; }
