@@ -1,0 +1,6 @@
+[
+  {"appointment_id": "DEMO-A1", "status": "completed", "department": "General Medicine"},
+  {"appointment_id": "DEMO-A2", "status": "scheduled", "department": "General Medicine"},
+  {"appointment_id": "DEMO-A3", "status": "cancelled", "department": "Laboratory"},
+  {"appointment_id": "DEMO-A4", "status": "no_show", "department": "General Medicine"}
+]

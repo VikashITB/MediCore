@@ -47,7 +47,57 @@ Install the JavaScript workspace dependencies from the repository root:
 npm install
 ```
 
-Python service setup and database startup commands will be documented when those modules are implemented. No application functionality is claimed at this scaffold checkpoint.
+Start PostgreSQL 16 and initialize the database:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d
+npm.cmd install
+npm.cmd run db:migrate
+npm.cmd run db:seed
+npm.cmd run db:status
+npm.cmd run db:verify
+```
+
+The Compose service maps PostgreSQL to host port `5433` to avoid common conflicts with an existing local PostgreSQL installation. The default connection string is in `.env.example`. The database seed contains synthetic demonstration records only.
+
+## API authentication and authorization
+
+The Express API is in `apps/api`. Copy the environment template, then start it in development mode:
+
+```powershell
+Copy-Item apps/api/.env.example apps/api/.env
+npm.cmd run dev --workspace @medicore/api
+```
+
+Implemented endpoints:
+
+- `GET /health` — API and database health.
+- `POST /api/auth/login` — bcrypt credential verification, short-lived JWT access token and hashed refresh token.
+- `POST /api/auth/refresh` — refresh-token rotation and reuse rejection.
+- `POST /api/auth/logout` — refresh-token revocation.
+- `GET /api/patients/:patientId` — authorized demographic access.
+- `GET /api/patients/:patientId/clinical` — assignment- and consent-protected clinical access.
+
+Every request receives a request ID and errors use the `{ error: { code, message, requestId } }` format. Backend authorization enforces patient ownership, provider care assignments, role boundaries and treatment consent; an admin does not automatically receive clinical-record access. Refresh tokens are stored only as SHA-256 hashes, and sensitive events are written to the append-only audit log without credentials, tokens or clinical contents.
+
+Run the API security integration tests against the running PostgreSQL service:
+
+```powershell
+npm.cmd run typecheck --workspace @medicore/api
+npm.cmd run build --workspace @medicore/api
+npm.cmd test --workspace @medicore/api -- --runInBand
+```
+
+## Appointment and patient-care workflows
+
+Implemented API groups include appointment booking/listing/cancellation/status, provider availability, encounters and clinical notes, prescriptions, lab orders/status/results, and waitlist management. Appointment transitions are `scheduled -> checked_in -> in_progress -> completed`; scheduled and checked-in appointments may be cancelled according to policy. See [docs/architecture/workflows.md](docs/architecture/workflows.md) for state diagrams.
+
+Receptionists can manage appointment and demographic workflows but cannot access clinical notes or prescriptions. Billing staff cannot access clinical workflows, lab technicians are limited to lab processing, and administrators do not automatically bypass patient-record protections.
+
+## Synthetic analytics service
+
+The FastAPI analytics service is in `analytics/`. It provides API-key-protected appointment utilization, wait-time, laboratory turnaround and non-clinical population summaries. See [analytics/README.md](analytics/README.md) for setup and PowerShell examples. All analytics data must be synthetic.
 
 ## Security and data disclaimer
 

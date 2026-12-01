@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: medicore-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: medicore
+      POSTGRES_USER: medicore
+      POSTGRES_PASSWORD: medicore
+    ports:
+      - "5433:5432"
+    volumes:
+      - medicore-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medicore -d medicore"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  medicore-postgres-data:

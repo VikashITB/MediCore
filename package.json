@@ -7,7 +7,14 @@
     "apps/*"
   ],
   "scripts": {
-    "check": "npm run check --workspaces --if-present"
+    "check": "npm run check --workspaces --if-present",
+    "db:migrate": "node database/scripts/db.mjs migrate",
+    "db:seed": "node database/scripts/db.mjs seed",
+    "db:status": "node database/scripts/db.mjs status",
+    "db:verify": "node database/scripts/db.mjs verify"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
   },
   "engines": {
     "node": ">=20.0.0",
