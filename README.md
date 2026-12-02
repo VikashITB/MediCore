@@ -157,6 +157,8 @@ The complete evidence index is in [docs/submission/MediCore_Project_Evidence_Rep
 
 ![MediCore lab technician dashboard](docs/submission/evidence/screenshots/04-lab-technician-dashboard.png)
 
+![MediCore FHIR mock health in Postman](docs/submission/evidence/screenshots/07-fhir-mock-health-postman.png)
+
 For analytics, FHIR, Docker and automated-test evidence, see the [verified test and artifact summaries](docs/submission/evidence/test-results/) and the [Assessment 08 documentation](docs/assessment/assessment-08-fhir-interoperability.md).
 
 ### Project demonstration

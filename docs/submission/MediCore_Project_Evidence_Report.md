@@ -10,7 +10,7 @@
 
 MediCore is a role-aware hospital operations platform with a Next.js frontend, authenticated Express API, PostgreSQL system of record, FastAPI analytics service, Docker Compose runtime, and local FHIR interoperability mock. Implemented capabilities include JWT authentication and refresh-token rotation, RBAC and record-level authorization, consent checks, appointment conflict prevention, clinical and laboratory workflows, duplicate lab-result protection, analytics processing, idempotent FHIR synchronization, and explicit email/SMS sandbox adapters.
 
-The evidence package contains six genuine screenshots supplied from the running application. Additional evidence that cannot be represented by the supplied screenshots is clearly marked as manual capture pending; no screenshots or recording links have been fabricated.
+The evidence package contains seven genuine screenshots supplied from the running application. Additional evidence that cannot be represented by the supplied screenshots is clearly marked as manual capture pending; no screenshots or recording links have been fabricated.
 
 ## 2. Technology stack
 
@@ -140,7 +140,7 @@ FHIR synchronization reads PostgreSQL records, maps them to stable FHIR resource
 
 **Sources:** `apps/api/src/services/fhirService.ts`, `apps/api/src/services/fhirTypes.ts`, `apps/api/src/routes/interoperabilityRoutes.ts`, `apps/api/src/services/notificationService.ts`, `services/fhir-mock`, `docs/assessment/assessment-08-fhir-interoperability.md`.
 
-**Evidence:** [API verification](evidence/test-results/api-verification.md), [artifact/Docker verification](evidence/test-results/artifacts-and-docker-verification.md). FHIR and notification screenshots are manual evidence pending.
+**Evidence:** [FHIR mock health in Postman](evidence/screenshots/07-fhir-mock-health-postman.png), [API verification](evidence/test-results/api-verification.md), [artifact/Docker verification](evidence/test-results/artifacts-and-docker-verification.md). FHIR resource synchronization and notification screenshots are manual evidence pending.
 
 **Limitations:** The FHIR mock is in-memory and not a real hospital FHIR server. Notifications never contact real providers. No SMART-on-FHIR, OAuth, terminology validation or subscriptions are claimed.
 
@@ -187,8 +187,8 @@ Appointment booking and cancellation invoke email and SMS sandbox adapters. The 
 
 ## 9. Known limitations and evidence gaps
 
-- Six genuine screenshots are currently included; the full 12–15 screenshot gallery remains partially pending.
-- Pending manual screenshots: admin dashboard, explicit appointment conflict error, clinical encounter/prescription success flow, laboratory result and duplicate protection flow, analytics response, FHIR health/synchronization responses, notification outcomes, Docker Compose status, and test/CI evidence.
+- Seven genuine screenshots are currently included; the full 12–15 screenshot gallery remains partially pending.
+- Pending manual screenshots: admin dashboard, clinical encounter/prescription success flow, laboratory result and duplicate protection flow, analytics response, FHIR resource synchronization responses, notification outcomes, Docker Compose status, and test/CI evidence.
 - The supplied clinical screenshot shows an access-denied state, not a successful encounter workflow.
 - Loom recording is pending; see [loom-link.md](loom-link.md).
 - The local FHIR mock is memory-only and intentionally not production interoperability.
@@ -216,6 +216,7 @@ The recording status is pending and no video URL is claimed. See [loom-link.md](
 - [04 — Lab technician dashboard](evidence/screenshots/04-lab-technician-dashboard.png)
 - [05 — Clinical access denial](evidence/screenshots/05-clinical-access-denial.png)
 - [06 — Appointment conflict prevention](evidence/screenshots/06-appointment-conflict-prevention.png)
+- [07 — FHIR mock health in Postman](evidence/screenshots/07-fhir-mock-health-postman.png)
 
 ### Test and artifact evidence
 
