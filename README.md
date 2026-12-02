@@ -135,6 +135,34 @@ npm.cmd run build --workspace @medicore/web
 
 Known limitations: the backend currently has no patient-list, invoice, encounter-list or appointment-provider display endpoint, so the UI uses authorized UUID lookup and honest unavailable states where needed.
 
+## MediCore Project Gallery
+
+The complete evidence index is in [docs/submission/MediCore_Project_Evidence_Report.md](docs/submission/MediCore_Project_Evidence_Report.md). The following are genuine screenshots from the supplied running-application evidence set; pending FHIR, analytics, infrastructure and notification screenshots are documented rather than fabricated.
+
+### Featured screenshots
+
+| Patient record | Appointment management | Laboratory workspace |
+|---|---|---|
+| ![Authorized patient record](docs/submission/evidence/screenshots/01-authorized-patient-record.png) | ![Appointment management](docs/submission/evidence/screenshots/02-appointment-management.png) | ![Lab technician dashboard](docs/submission/evidence/screenshots/04-lab-technician-dashboard.png) |
+
+![MediCore login](docs/submission/evidence/screenshots/03-login.png)
+
+![MediCore appointment management](docs/submission/evidence/screenshots/02-appointment-management.png)
+
+![MediCore appointment conflict prevention](docs/submission/evidence/screenshots/06-appointment-conflict-prevention.png)
+
+![MediCore authorized patient record](docs/submission/evidence/screenshots/01-authorized-patient-record.png)
+
+![MediCore clinical access boundary](docs/submission/evidence/screenshots/05-clinical-access-denial.png)
+
+![MediCore lab technician dashboard](docs/submission/evidence/screenshots/04-lab-technician-dashboard.png)
+
+For analytics, FHIR, Docker and automated-test evidence, see the [verified test and artifact summaries](docs/submission/evidence/test-results/) and the [Assessment 08 documentation](docs/assessment/assessment-08-fhir-interoperability.md).
+
+### Project demonstration
+
+The planned five-minute demonstration covers login, role-aware navigation, patient authorization, appointments, clinical/laboratory workflows, analytics, FHIR synchronization and sandbox notifications. The Loom recording is pending; see [docs/submission/loom-link.md](docs/submission/loom-link.md).
+
 ## Docker full-stack startup
 
 Copy the root environment template, set a local JWT secret, and start all services:
