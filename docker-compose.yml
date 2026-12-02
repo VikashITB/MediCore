@@ -28,6 +28,18 @@ services:
       timeout: 5s
       retries: 10
     networks: [medicore]
+  fhir-mock:
+    build: { context: ., dockerfile: services/fhir-mock/Dockerfile }
+    restart: unless-stopped
+    environment:
+      PORT: 4100
+    expose: ["4100"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4100/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [medicore]
   api:
     build: { context: ., dockerfile: apps/api/Dockerfile }
     restart: unless-stopped
@@ -43,9 +55,13 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
       ANALYTICS_BASE_URL: http://analytics:8000
       ANALYTICS_API_KEY: ${ANALYTICS_API_KEY:-demo-analytics-key-change-me}
+      FHIR_BASE_URL: http://fhir-mock:4100
+      FHIR_TIMEOUT_MS: ${FHIR_TIMEOUT_MS:-5000}
+      FHIR_MAX_RETRIES: ${FHIR_MAX_RETRIES:-2}
     depends_on:
       postgres: { condition: service_healthy }
       analytics: { condition: service_healthy }
+      fhir-mock: { condition: service_healthy }
     ports: ["4000:4000"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

@@ -14,6 +14,9 @@ const schema = z.object({
   ANALYTICS_BASE_URL: z.string().url().default('http://localhost:8000'),
   ANALYTICS_API_KEY: z.string().min(20).default('demo-analytics-key-change-me'),
   ANALYTICS_TIMEOUT_MS: z.coerce.number().int().positive().max(30000).default(5000),
+  FHIR_BASE_URL: z.string().url().default('http://localhost:4100'),
+  FHIR_TIMEOUT_MS: z.coerce.number().int().positive().max(30000).default(5000),
+  FHIR_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(2),
 });
 
 export const config = schema.parse({

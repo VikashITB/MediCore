@@ -14,6 +14,7 @@ Collect these artifacts before submission. This repository does not fabricate sc
 - [ ] Lab order status and result-entry workflow.
 - [ ] Lab duplicate-result regression: first final succeeds, repeated/concurrent final submissions return HTTP 409 with one stored final result, and one corrected result remains possible after final.
 - [ ] Analytics FastAPI endpoint and authenticated Express proxy response.
+- [ ] Assessment 08: local FHIR mock health, Patient/Appointment/Encounter/Observation synchronization, repeated sync idempotency, authorization denial and sandbox notification evidence.
 - [ ] OpenAPI file and Postman collection walkthrough.
 - [ ] Passing GitHub Actions run.
 - [ ] API, frontend and Python test outputs.

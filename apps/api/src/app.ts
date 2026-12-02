@@ -7,6 +7,7 @@ import { patientRouter } from './routes/patientRoutes.js';
 import { workflowRouter } from './routes/workflowRoutes.js';
 import { config } from './config.js';
 import { analyticsRouter } from './routes/analyticsRoutes.js';
+import { interoperabilityRouter } from './routes/interoperabilityRoutes.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -24,6 +25,7 @@ app.get('/health', async (req, res, next) => {
 });
 app.use('/api/auth', authRouter);
 app.use('/api/analytics', analyticsRouter);
+app.use('/api/interoperability', interoperabilityRouter);
 app.use('/api/patients', patientRouter);
 app.use('/api', workflowRouter);
 app.use(errorHandler);

@@ -246,6 +246,28 @@ describe('appointment and patient-care workflows', () => {
     expect(stored.rows[0].count).toBe(1);
   });
 
+  it('synchronizes authorized FHIR resources idempotently and denies cross-patient export', async () => {
+    const doctor = await bearerFor('demo.doctor1@medicore.test');
+    const patientB = await bearerFor('security.patient.b@medicore.test');
+    const resources = new Map<string, any>();
+    jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const key = url.split('/').slice(-2).join('/');
+      if (init?.method === 'PUT') { const body = JSON.parse(String(init.body)); resources.set(key, body); return { ok: true, status: 200, json: async () => body } as Response; }
+      const body = resources.get(key); return { ok: Boolean(body), status: body ? 200 : 404, json: async () => body ?? { resourceType: 'OperationOutcome' } } as Response;
+    });
+    expect((await request(app).post(`/api/interoperability/fhir/patients/${ids.patientA}/sync`).set('Authorization', `Bearer ${doctor}`)).status).toBe(200);
+    expect((await request(app).post(`/api/interoperability/fhir/patients/${ids.patientA}/sync`).set('Authorization', `Bearer ${doctor}`)).status).toBe(200);
+    expect((await request(app).post(`/api/interoperability/fhir/appointments/${appointmentId}/sync`).set('Authorization', `Bearer ${doctor}`)).status).toBe(200);
+    expect((await request(app).post(`/api/interoperability/fhir/encounters/${encounterId}/sync`).set('Authorization', `Bearer ${doctor}`)).status).toBe(200);
+    const observation = await pool.query('SELECT id FROM lab_results WHERE lab_order_id = $1 ORDER BY resulted_at LIMIT 1', [labOrderId]);
+    expect((await request(app).post(`/api/interoperability/fhir/observations/${observation.rows[0].id}/sync`).set('Authorization', `Bearer ${doctor}`)).status).toBe(200);
+    expect((await request(app).get(`/api/interoperability/fhir/Patient/${ids.patientA}`).set('Authorization', `Bearer ${doctor}`)).status).toBe(200);
+    expect((await request(app).post(`/api/interoperability/fhir/patients/${ids.patientA}/sync`).set('Authorization', `Bearer ${patientB}`)).status).toBe(404);
+    expect(resources.size).toBe(4);
+    (global.fetch as jest.Mock).mockRestore();
+  });
+
   it('adds and cancels a waitlist entry', async () => {
     const receptionist = await bearerFor('demo.reception@medicore.test');
     const added = await request(app).post('/api/waitlist').set('Authorization', `Bearer ${receptionist}`).send({ patientId: ids.patientA, providerId, requestedFrom: '2031-01-07T09:00:00Z', requestedTo: '2031-01-07T10:00:00Z', notes: 'DEMO/SYNTHETIC waitlist' });

@@ -10,6 +10,7 @@ tags:
   - name: Patients
   - name: Appointments
   - name: Analytics proxy
+  - name: Interoperability
 paths:
   /health:
     get:
@@ -57,6 +58,43 @@ paths:
       description: Proxies to FastAPI without exposing the analytics API key to clients.
       requestBody: { required: true, content: { application/json: { schema: { type: object, required: [appointments], properties: { appointments: { type: array, items: { type: object } } } } } } }
       responses: { '200': { description: Analytics result }, '502': { description: Analytics service unavailable or rejected request } }
+  /api/interoperability/fhir/health:
+    get:
+      tags: [Interoperability]
+      security: [{ bearerAuth: [] }]
+      responses: { '200': { description: Local FHIR mock health }, '502': { description: FHIR mock unavailable } }
+  /api/interoperability/fhir/patients/{patientId}/sync:
+    post:
+      tags: [Interoperability]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ $ref: '#/components/parameters/PatientId' }]
+      responses: { '200': { description: Idempotently synchronized FHIR Patient }, '404': { description: Record not found or unauthorized }, '502': { description: FHIR mock unavailable } }
+  /api/interoperability/fhir/appointments/{appointmentId}/sync:
+    post:
+      tags: [Interoperability]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: appointmentId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Idempotently synchronized FHIR Appointment }, '404': { description: Record not found or unauthorized } }
+  /api/interoperability/fhir/encounters/{encounterId}/sync:
+    post:
+      tags: [Interoperability]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: encounterId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Idempotently synchronized FHIR Encounter }, '404': { description: Record not found or unauthorized } }
+  /api/interoperability/fhir/observations/{observationId}/sync:
+    post:
+      tags: [Interoperability]
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: observationId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: Idempotently synchronized FHIR Observation }, '404': { description: Record not found or unauthorized } }
+  /api/interoperability/fhir/{resourceType}/{id}:
+    get:
+      tags: [Interoperability]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: resourceType, in: path, required: true, schema: { type: string, enum: [Patient, Appointment, Encounter, Observation] } }
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses: { '200': { description: Synchronized FHIR resource }, '404': { description: Record not found or unauthorized }, '502': { description: FHIR mock unavailable } }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }

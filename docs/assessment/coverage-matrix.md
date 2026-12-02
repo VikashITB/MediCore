@@ -17,3 +17,4 @@
 | 13 | DevOps/containerization | Compose and service Dockerfiles | Compose config/build checks | complete | Full stack services are defined; runtime startup should be verified on a Docker host. |
 | 14 | CI/CD | `.github/workflows/ci.yml` | GitHub Actions workflow | complete | Push and pull-request checks are configured. |
 | 15 | Security/deployment readiness | env templates, CORS, logging, README | Review checklist | partial | Educational synthetic demo only; no production deployment or compliance claim. |
+| 16 | Healthcare interoperability | `apps/api/src/services/fhirService.ts`, `services/fhir-mock`, interoperability routes | Jest/Supertest, local mock and notification tests | complete | FHIR R4-shaped Patient, Appointment, Encounter and Observation synchronization with idempotent PUT; email/SMS are explicit sandbox adapters only. |

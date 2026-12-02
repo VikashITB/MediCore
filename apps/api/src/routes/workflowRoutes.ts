@@ -6,6 +6,7 @@ import { requireRole } from '../middleware/requireRole.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import { authorizePatientRecord, requireConsent } from '../middleware/patientAccess.js';
 import { recordAudit } from '../services/auditService.js';
+import { notifyAppointmentEvent } from '../services/notificationService.js';
 import { HttpError } from '../utils/errors.js';
 import type { AppRequest, AuthUser } from '../types.js';
 import {
@@ -22,7 +23,7 @@ workflowRouter.use(authenticate);
 const notFound = () => new HttpError(404, 'NOT_FOUND', 'Requested record was not found');
 const conflict = (message: string) => new HttpError(409, 'WORKFLOW_CONFLICT', message);
 
-async function appointmentFor(id: string, user: AuthUser) {
+export async function appointmentFor(id: string, user: AuthUser) {
   const result = await pool.query(
     `SELECT a.*, p.user_id AS patient_user_id, pr.user_id AS provider_user_id
      FROM appointments a JOIN patients p ON p.id = a.patient_id
@@ -40,7 +41,7 @@ async function appointmentFor(id: string, user: AuthUser) {
   return row;
 }
 
-async function canManagePatient(user: AuthUser, patientId: string): Promise<boolean> {
+export async function canManagePatient(user: AuthUser, patientId: string): Promise<boolean> {
   const patient = await pool.query('SELECT user_id FROM patients WHERE id = $1', [patientId]);
   if (!patient.rowCount) return false;
   if (['admin', 'receptionist'].includes(user.role)) return true;
@@ -73,6 +74,7 @@ workflowRouter.post('/appointments', requireRole('admin', 'receptionist', 'docto
       [body.patientId, body.providerId, body.departmentId, req.user!.id, body.reason, body.startsAt, body.endsAt],
     );
     await recordAudit({ actorUserId: req.user!.id, action: 'APPOINTMENT_CREATED', entityType: 'appointment', entityId: result.rows[0].id, requestId: req.id });
+    try { const contact = await pool.query('SELECT email AS patient_email, phone AS patient_phone FROM patients WHERE id = $1', [result.rows[0].patient_id]); const notifications = await notifyAppointmentEvent({ ...result.rows[0], ...contact.rows[0] }, 'appointment.booked'); for (const notification of notifications) await recordAudit({ actorUserId: req.user!.id, action: `SANDBOX_NOTIFICATION_${notification.status.toUpperCase()}`, entityType: 'appointment', entityId: result.rows[0].id, requestId: req.id, metadata: { channel: notification.channel, status: notification.status, sandbox: true } }); } catch { /* sandbox delivery must not invalidate a booked appointment */ }
     res.status(201).json({ appointment: result.rows[0] });
   } catch (error: any) {
     if (error?.code === '23P01') return next(new HttpError(409, 'APPOINTMENT_CONFLICT', 'Provider already has an appointment in this time range'));
@@ -108,6 +110,7 @@ workflowRouter.patch('/appointments/:appointmentId/cancel', validateRequest(appo
     if (appointment.status === 'cancelled') return res.json({ appointment });
     const result = await pool.query(`UPDATE appointments SET status = 'cancelled', updated_at = now() WHERE id = $1 RETURNING *`, [appointment.id]);
     await recordAudit({ actorUserId: req.user!.id, action: 'APPOINTMENT_CANCELLED', entityType: 'appointment', entityId: appointment.id, requestId: req.id });
+    try { const contact = await pool.query('SELECT email AS patient_email, phone AS patient_phone FROM patients WHERE id = $1', [appointment.patient_id]); const notifications = await notifyAppointmentEvent({ ...appointment, ...contact.rows[0] }, 'appointment.cancelled'); for (const notification of notifications) await recordAudit({ actorUserId: req.user!.id, action: `SANDBOX_NOTIFICATION_${notification.status.toUpperCase()}`, entityType: 'appointment', entityId: appointment.id, requestId: req.id, metadata: { channel: notification.channel, status: notification.status, sandbox: true } }); } catch { /* sandbox delivery must not invalidate a cancellation */ }
     const nextEntry = await pool.query(`SELECT * FROM waitlist WHERE status = 'waiting' AND (provider_id = $1 OR department_id = $2) AND requested_from <= $3 AND requested_to >= $4 ORDER BY created_at LIMIT 1`, [appointment.provider_id, appointment.department_id, appointment.starts_at, appointment.ends_at]);
     if (nextEntry.rowCount) {
       await pool.query(`UPDATE waitlist SET status = 'offered' WHERE id = $1`, [nextEntry.rows[0].id]);
@@ -145,7 +148,7 @@ workflowRouter.get('/providers/:providerId/availability', async (req, res, next)
   try { const result = await pool.query('SELECT * FROM provider_availability WHERE provider_id = $1 ORDER BY day_of_week, start_time', [req.params.providerId]); res.json({ timezone: 'UTC', availability: result.rows }); } catch (error) { next(error); }
 });
 
-async function encounterAccess(id: string, user: AuthUser) {
+export async function encounterAccess(id: string, user: AuthUser) {
   const result = await pool.query(`SELECT e.*, a.patient_id AS appointment_patient_id, p.user_id AS patient_user_id, pr.user_id AS provider_user_id FROM encounters e JOIN patients p ON p.id = e.patient_id JOIN providers pr ON pr.id = e.provider_id JOIN users pu ON pu.id = pr.user_id LEFT JOIN appointments a ON a.id = e.appointment_id WHERE e.id = $1`, [id]);
   const row = result.rows[0]; if (!row) throw notFound();
   const allowed = user.role === 'doctor' ? row.provider_user_id === user.id : user.role === 'nurse' ? Boolean((await pool.query('SELECT 1 FROM care_assignments WHERE patient_id = $1 AND active', [row.patient_id])).rowCount) : user.role === 'patient' ? row.patient_user_id === user.id : false;
@@ -189,7 +192,7 @@ workflowRouter.get('/prescriptions/:id', validateRequest(prescriptionParamsSchem
   try { const id = String(req.params.id); const result = await pool.query(`SELECT pr.* FROM prescriptions pr JOIN patients p ON p.id = pr.patient_id WHERE pr.id = $1`, [id]); if (!result.rowCount || !(await canManagePatient(req.user!, result.rows[0].patient_id)) || !['doctor', 'nurse', 'patient'].includes(req.user!.role)) throw notFound(); await recordAudit({ actorUserId: req.user!.id, action: 'PRESCRIPTION_VIEWED', entityType: 'prescription', entityId: id, requestId: req.id }); res.json({ prescription: result.rows[0] }); } catch (error) { next(error); }
 });
 
-async function orderAccess(id: string, user: AuthUser) { const result = await pool.query('SELECT lo.*, p.user_id AS patient_user_id FROM lab_orders lo JOIN patients p ON p.id = lo.patient_id WHERE lo.id = $1', [id]); const row = result.rows[0]; if (!row) throw notFound(); if (user.role === 'lab_technician' || row.patient_user_id === user.id) return row; if (['doctor', 'nurse'].includes(user.role) && await canManagePatient(user, row.patient_id)) return row; throw notFound(); }
+export async function orderAccess(id: string, user: AuthUser) { const result = await pool.query('SELECT lo.*, p.user_id AS patient_user_id FROM lab_orders lo JOIN patients p ON p.id = lo.patient_id WHERE lo.id = $1', [id]); const row = result.rows[0]; if (!row) throw notFound(); if (user.role === 'lab_technician' || row.patient_user_id === user.id) return row; if (['doctor', 'nurse'].includes(user.role) && await canManagePatient(user, row.patient_id)) return row; throw notFound(); }
 workflowRouter.post('/lab-orders', requireRole('doctor'), validateRequest(labOrderCreateSchema), async (req: AppRequest, res, next) => {
   try { const b = req.body as any; const encounter = await clinicalEncounter(b.encounterId, req.user!); if (encounter.patient_id !== b.patientId || encounter.provider_user_id !== req.user!.id) throw notFound(); const result = await pool.query(`INSERT INTO lab_orders (encounter_id, patient_id, ordered_by, test_name, priority) VALUES ($1,$2,$3,$4,$5) RETURNING *`, [b.encounterId, b.patientId, req.user!.id, b.testName, b.priority]); await recordAudit({ actorUserId: req.user!.id, action: 'LAB_ORDER_CREATED', entityType: 'lab_order', entityId: result.rows[0].id, requestId: req.id }); res.status(201).json({ labOrder: result.rows[0] }); } catch (error) { next(error); }
 });

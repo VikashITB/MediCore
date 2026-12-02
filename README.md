@@ -9,6 +9,9 @@ Next.js web application  ->  Express REST API  ->  PostgreSQL 16
                                       |
                                       v
                               FastAPI analytics service
+                                      |
+                                      v
+                             Local FHIR mock (synthetic)
 ```
 
 PostgreSQL will be the primary system of record. The API will enforce authentication, authorization, consent checks, validation and audit logging. The frontend will consume the REST API and will not be treated as a security boundary.
@@ -19,6 +22,7 @@ PostgreSQL will be the primary system of record. The API will enforce authentica
 - Backend: Node.js, Express, TypeScript, Zod, PostgreSQL 16 and parameterized `pg` queries
 - Authentication: JWT access tokens, refresh-token rotation and bcrypt password hashing
 - Analytics: FastAPI, Pydantic, pytest and HTTPX
+- Interoperability: typed FHIR R4-shaped mappings and dependency-free local mock
 - Testing: Jest, Supertest and React Testing Library
 - Operations: Pino logging, Docker Compose, GitHub Actions, OpenAPI/Swagger and Postman
 
@@ -92,6 +96,8 @@ npm.cmd test --workspace @medicore/api -- --runInBand
 ## Appointment and patient-care workflows
 
 Implemented API groups include appointment booking/listing/cancellation/status, provider availability, encounters and clinical notes, prescriptions, lab orders/status/results, and waitlist management. Appointment transitions are `scheduled -> checked_in -> in_progress -> completed`; scheduled and checked-in appointments may be cancelled according to policy. See [docs/architecture/workflows.md](docs/architecture/workflows.md) for state diagrams.
+
+FHIR interoperability is available through authenticated routes under `/api/interoperability/fhir`. It synchronizes synthetic Patient, Appointment, Encounter and Observation resources to the local in-memory mock configured by `FHIR_BASE_URL`; it is not a production hospital integration. Appointment booking and cancellation also invoke explicit email/SMS sandbox adapters that never contact real providers. See [docs/assessment/assessment-08-fhir-interoperability.md](docs/assessment/assessment-08-fhir-interoperability.md).
 
 Receptionists can manage appointment and demographic workflows but cannot access clinical notes or prescriptions. Billing staff cannot access clinical workflows, lab technicians are limited to lab processing, and administrators do not automatically bypass patient-record protections.
 

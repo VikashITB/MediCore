@@ -8,11 +8,12 @@ export async function recordAudit(input: {
   entityId?: string;
   requestId: string;
   client?: PoolClient;
+  metadata?: Record<string, unknown>;
 }): Promise<void> {
   await (input.client ?? pool).query(
-    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, request_id)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [input.actorUserId ?? null, input.action, input.entityType, input.entityId ?? null, input.requestId],
+    `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, request_id, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [input.actorUserId ?? null, input.action, input.entityType, input.entityId ?? null, input.requestId, JSON.stringify(input.metadata ?? {})],
   );
 }
 
