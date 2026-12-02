@@ -1,173 +1,77 @@
 # MediCore
 
-MediCore is an educational hospital, appointment and patient-care management platform capstone. It includes a role-aware Next.js frontend, security-focused Express API, PostgreSQL system of record, and synthetic FastAPI analytics service.
+MediCore is an educational hospital, appointment and patient-care management platform, built as a capstone project (Orion LMS Project 03). It combines a role-aware Next.js frontend, a security-focused Express API, a PostgreSQL system of record, a synthetic FastAPI analytics service, and a local FHIR interoperability demonstration.
+
+> **Not a production medical system.** All data is synthetic. This project makes no healthcare regulatory-compliance or clinical-use claim. FHIR, email and SMS integrations are local demonstrations or sandboxes, not real hospital or provider connections.
+
+## Contents
+
+1. [Architecture](#architecture)
+2. [Technology stack](#technology-stack)
+3. [Repository layout](#repository-layout)
+4. [Quick start (Docker)](#quick-start-docker)
+5. [Local development](#local-development)
+6. [Demo accounts](#demo-accounts)
+7. [Implemented features](#implemented-features)
+8. [Security model](#security-model)
+9. [Testing and CI](#testing-and-ci)
+10. [API documentation](#api-documentation)
+11. [Evidence and screenshots](#evidence-and-screenshots)
+12. [Known limitations](#known-limitations)
+13. [Assessment status](#assessment-status)
+
+---
 
 ## Architecture
 
-```text
-Next.js web application  ->  Express REST API  ->  PostgreSQL 16
-                                      |
-                                      v
-                              FastAPI analytics service
-                                      |
-                                      v
-                             Local FHIR mock (synthetic)
+```mermaid
+flowchart LR
+  U[Browser users<br/>role-based UI] -->|HTTP/JSON + bearer token| W[Next.js web<br/>port 3000]
+  W -->|REST /api| A[Express API<br/>port 4000]
+  A -->|parameterized SQL| P[(PostgreSQL 16<br/>system of record)]
+  A -->|server-side call<br/>internal API key| F[FastAPI analytics<br/>internal port 8000]
+  A -->|FHIR sync, FHIR_BASE_URL| M[Local FHIR mock<br/>in-memory, demo only]
+  A -->|sandbox adapters| N[Email / SMS sandbox<br/>no real delivery]
 ```
 
-PostgreSQL will be the primary system of record. The API will enforce authentication, authorization, consent checks, validation and audit logging. The frontend will consume the REST API and will not be treated as a security boundary.
+`[VERIFY]` Confirm each arrow against the code before keeping it: especially that the API proxies analytics requests server-side (so the browser never sees the analytics key), and the exact FHIR mock port and hostname in `docker-compose.yml`.
+
+Key points:
+- **PostgreSQL is the primary system of record.**
+- **The API is the security boundary.** It enforces authentication, authorization, patient-level access, consent checks, validation and audit logging. The frontend hides navigation for usability but is **not** a security control.
+- **The analytics service** is intended to be internal to the Docker network in the Compose configuration. `[VERIFY]` whether the Express API proxies it, or whether the web app calls it directly.
+- A **detailed architecture document** with diagrams is planned at `docs/architecture/medicore-detailed-architecture.md` `[VERIFY it exists before keeping this line]`. Workflow state diagrams: [docs/architecture/workflows.md](docs/architecture/workflows.md).
 
 ## Technology stack
 
-- Frontend: Next.js App Router, React, TypeScript, Tailwind CSS and TanStack Query
-- Backend: Node.js, Express, TypeScript, Zod, PostgreSQL 16 and parameterized `pg` queries
-- Authentication: JWT access tokens, refresh-token rotation and bcrypt password hashing
-- Analytics: FastAPI, Pydantic, pytest and HTTPX
-- Interoperability: typed FHIR R4-shaped mappings and dependency-free local mock
-- Testing: Jest, Supertest and React Testing Library
-- Operations: Pino logging, Docker Compose, GitHub Actions, OpenAPI/Swagger and Postman
+| Layer | Technology |
+|---|---|
+| Frontend | Next.js App Router, React, TypeScript, Tailwind CSS, TanStack Query |
+| Backend | Node.js, Express, TypeScript, Zod validation, parameterized `pg` queries |
+| Database | PostgreSQL 16, plain SQL migrations, synthetic seed data |
+| Authentication | JWT access tokens, rotating refresh tokens, bcrypt password hashing |
+| Analytics | FastAPI, Pydantic, pandas `[VERIFY]`, pytest, HTTPX |
+| Interoperability | Typed FHIR R4-shaped mappings, dependency-free local mock service |
+| Testing | Jest, Supertest, React Testing Library, pytest |
+| Operations | Pino structured logging, Docker Compose, GitHub Actions, OpenAPI, Postman |
 
-## Repository modules
+## Repository layout
 
-- `apps/web` — responsive Next.js user interface
-- `apps/api` — Express REST API and backend security controls
-- `analytics` — FastAPI analytics service
-- `database/migrations` — plain SQL PostgreSQL migrations
-- `database/seeds` — synthetic demonstration data
-- `docs` — architecture, API and assessment evidence
-- `tests` — integration and end-to-end test assets
-- `.github/workflows` — continuous integration configuration
+| Path | Purpose |
+|---|---|
+| `apps/web` | Role-aware Next.js user interface |
+| `apps/api` | Express REST API and backend security controls |
+| `analytics` | FastAPI analytics service |
+| `services/fhir-mock` | Local in-memory FHIR demonstration service `[VERIFY path]` |
+| `database/migrations` | Plain SQL PostgreSQL migrations |
+| `database/seeds` | Synthetic demonstration data |
+| `docs` | Architecture, API and assessment documentation |
+| `tests` | Integration and end-to-end test assets |
+| `.github/workflows` | Continuous integration |
 
-## Local development prerequisites
+## Quick start (Docker)
 
-- Git
-- Node.js 20 or newer and npm 10 or newer
-- Python 3.11 or newer
-- Docker Desktop with Docker Compose
-- PostgreSQL 16, or Docker Desktop for the local PostgreSQL instance
-
-Install the JavaScript workspace dependencies from the repository root:
-
-```powershell
-npm install
-```
-
-Start PostgreSQL 16 and initialize the database:
-
-```powershell
-Copy-Item .env.example .env
-docker compose up -d
-npm.cmd install
-npm.cmd run db:migrate
-npm.cmd run db:seed
-npm.cmd run db:status
-npm.cmd run db:verify
-```
-
-The Compose service maps PostgreSQL to host port `5433` to avoid common conflicts with an existing local PostgreSQL installation. The default connection string is in `.env.example`. The database seed contains synthetic demonstration records only.
-
-## API authentication and authorization
-
-The Express API is in `apps/api`. Copy the environment template, then start it in development mode:
-
-```powershell
-Copy-Item apps/api/.env.example apps/api/.env
-npm.cmd run dev --workspace @medicore/api
-```
-
-Implemented endpoints:
-
-- `GET /health` — API and database health.
-- `POST /api/auth/login` — bcrypt credential verification, short-lived JWT access token and hashed refresh token.
-- `POST /api/auth/refresh` — refresh-token rotation and reuse rejection.
-- `POST /api/auth/logout` — refresh-token revocation.
-- `GET /api/patients/:patientId` — authorized demographic access.
-- `GET /api/patients/:patientId/clinical` — assignment- and consent-protected clinical access.
-
-Every request receives a request ID and errors use the `{ error: { code, message, requestId } }` format. Backend authorization enforces patient ownership, provider care assignments, role boundaries and treatment consent; an admin does not automatically receive clinical-record access. Refresh tokens are stored only as SHA-256 hashes, and sensitive events are written to the append-only audit log without credentials, tokens or clinical contents.
-
-Run the API security integration tests against the running PostgreSQL service:
-
-```powershell
-npm.cmd run typecheck --workspace @medicore/api
-npm.cmd run build --workspace @medicore/api
-npm.cmd test --workspace @medicore/api -- --runInBand
-```
-
-## Appointment and patient-care workflows
-
-Implemented API groups include appointment booking/listing/cancellation/status, provider availability, encounters and clinical notes, prescriptions, lab orders/status/results, and waitlist management. Appointment transitions are `scheduled -> checked_in -> in_progress -> completed`; scheduled and checked-in appointments may be cancelled according to policy. See [docs/architecture/workflows.md](docs/architecture/workflows.md) for state diagrams.
-
-FHIR interoperability is available through authenticated routes under `/api/interoperability/fhir`. It synchronizes synthetic Patient, Appointment, Encounter and Observation resources to the local in-memory mock configured by `FHIR_BASE_URL`; it is not a production hospital integration. Appointment booking and cancellation also invoke explicit email/SMS sandbox adapters that never contact real providers. See [docs/assessment/assessment-08-fhir-interoperability.md](docs/assessment/assessment-08-fhir-interoperability.md).
-
-Receptionists can manage appointment and demographic workflows but cannot access clinical notes or prescriptions. Billing staff cannot access clinical workflows, lab technicians are limited to lab processing, and administrators do not automatically bypass patient-record protections.
-
-## Frontend workspace
-
-The role-aware Next.js frontend lives in `apps/web`. Configure its API origin and start it with:
-
-```powershell
-Copy-Item apps/web/.env.example apps/web/.env.local
-npm.cmd run dev --workspace @medicore/web
-```
-
-The frontend uses the authenticated API for login, refresh-token rotation, logout, appointments, authorized patient lookup, clinical record access, prescriptions and laboratory workflows. Tokens are kept in session storage because the current API requires bearer-token authentication; they are cleared on logout or failed refresh. Billing is intentionally shown as unavailable until invoice endpoints exist.
-
-Supported navigation roles are Admin, Doctor, Nurse, Receptionist, Lab Technician, Billing Staff and Patient. Receptionist and billing users do not receive clinical or prescription navigation, while lab technicians receive the laboratory queue and result-entry workflow.
-
-Verified synthetic demo accounts use the password `Password123!`:
-
-| Role | Email |
-| --- | --- |
-| Admin | `demo.admin@medicore.test` |
-| Doctor | `demo.doctor1@medicore.test` |
-| Nurse | `demo.nurse@medicore.test` |
-| Receptionist | `demo.reception@medicore.test` |
-| Lab Technician | `demo.lab@medicore.test` |
-| Billing Staff | `demo.billing@medicore.test` |
-
-Frontend checks:
-
-```powershell
-npm.cmd run typecheck --workspace @medicore/web
-npm.cmd test --workspace @medicore/web -- --runInBand
-npm.cmd run build --workspace @medicore/web
-```
-
-Known limitations: the backend currently has no patient-list, invoice, encounter-list or appointment-provider display endpoint, so the UI uses authorized UUID lookup and honest unavailable states where needed.
-
-## MediCore Project Gallery
-
-The complete evidence index is in [docs/submission/MediCore_Project_Evidence_Report.md](docs/submission/MediCore_Project_Evidence_Report.md). The following are genuine screenshots from the supplied running-application evidence set; pending FHIR, analytics, infrastructure and notification screenshots are documented rather than fabricated.
-
-### Featured screenshots
-
-| Patient record | Appointment management | Laboratory workspace |
-|---|---|---|
-| ![Authorized patient record](docs/submission/evidence/screenshots/01-authorized-patient-record.png) | ![Appointment management](docs/submission/evidence/screenshots/02-appointment-management.png) | ![Lab technician dashboard](docs/submission/evidence/screenshots/04-lab-technician-dashboard.png) |
-
-![MediCore login](docs/submission/evidence/screenshots/03-login.png)
-
-![MediCore appointment management](docs/submission/evidence/screenshots/02-appointment-management.png)
-
-![MediCore appointment conflict prevention](docs/submission/evidence/screenshots/06-appointment-conflict-prevention.png)
-
-![MediCore authorized patient record](docs/submission/evidence/screenshots/01-authorized-patient-record.png)
-
-![MediCore clinical access boundary](docs/submission/evidence/screenshots/05-clinical-access-denial.png)
-
-![MediCore lab technician dashboard](docs/submission/evidence/screenshots/04-lab-technician-dashboard.png)
-
-![MediCore FHIR mock health in Postman](docs/submission/evidence/screenshots/07-fhir-mock-health-postman.png)
-
-For analytics, FHIR, Docker and automated-test evidence, see the [verified test and artifact summaries](docs/submission/evidence/test-results/) and the [Assessment 08 documentation](docs/assessment/assessment-08-fhir-interoperability.md).
-
-### Project demonstration
-
-The planned five-minute demonstration covers login, role-aware navigation, patient authorization, appointments, clinical/laboratory workflows, analytics, FHIR synchronization and sandbox notifications. The Loom recording is pending; see [docs/submission/loom-link.md](docs/submission/loom-link.md).
-
-## Docker full-stack startup
-
-Copy the root environment template, set a local JWT secret, and start all services:
+Prerequisites: Docker Desktop with Docker Compose.
 
 ```powershell
 Copy-Item .env.example .env
@@ -175,24 +79,161 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-The web app is at `http://localhost:3000`, the API at `http://localhost:4000`, and analytics is internal-only at `analytics:8000`. PostgreSQL is intentionally not published by Compose; the named volume is `medicore-postgres-data`. The API container waits for healthy PostgreSQL and analytics services, runs migrations and applies the synthetic seed before starting.
+| Service | Address | Exposure |
+|---|---|---|
+| Web | http://localhost:3000 | Host |
+| API | http://localhost:4000 | Host |
+| Analytics | `analytics:8000` | Internal Docker network only |
+| FHIR mock | `fhir-mock:4100` `[VERIFY]` | Internal Docker network only |
+| PostgreSQL | **`[VERIFY]`** see note | See note |
 
-## API documentation and CI
+> **Conflict to resolve before submitting.** The previous README said both that Compose maps PostgreSQL to host port `5433` and that PostgreSQL is "intentionally not published." Open `docker-compose.yml`, check the `postgres` service `ports:` entry, and keep only the true statement. Do the same for the volume name (`medicore-postgres-data`) and network name (`medicore`).
+
+The API container waits for healthy PostgreSQL and analytics services, runs migrations, and applies the synthetic seed before starting.
+
+## Local development
+
+Prerequisites: Git, Node.js 20+ and npm 10+, Python 3.11+, Docker Desktop (for PostgreSQL 16).
+
+```powershell
+npm install
+Copy-Item .env.example .env
+docker compose up -d
+npm.cmd run db:migrate
+npm.cmd run db:seed
+npm.cmd run db:status
+npm.cmd run db:verify
+```
+
+Local Compose-based development maps PostgreSQL to host port `5433` `[VERIFY against docker-compose.yml]` to avoid clashing with an existing local PostgreSQL. The default connection string is in `.env.example`.
+
+**API**
+```powershell
+Copy-Item apps/api/.env.example apps/api/.env
+npm.cmd run dev --workspace @medicore/api
+```
+
+**Frontend**
+```powershell
+Copy-Item apps/web/.env.example apps/web/.env.local
+npm.cmd run dev --workspace @medicore/web
+```
+
+**Analytics** — see [analytics/README.md](analytics/README.md) for setup and PowerShell examples.
+
+## Demo accounts
+
+All demo accounts are synthetic and use the password `Password123!`.
+
+| Role | Email |
+|---|---|
+| Admin | `demo.admin@medicore.test` |
+| Doctor | `demo.doctor1@medicore.test` |
+| Nurse | `demo.nurse@medicore.test` |
+| Receptionist | `demo.reception@medicore.test` |
+| Lab Technician | `demo.lab@medicore.test` |
+| Billing Staff | `demo.billing@medicore.test` |
+
+The frontend supports a Patient navigation role, but no Patient demo account is seeded `[VERIFY: add one, or state this limitation]`.
+
+## Implemented features
+
+**Authentication**
+- `POST /api/auth/login`: bcrypt credential verification, short-lived access token, hashed refresh token
+- `POST /api/auth/refresh`: refresh-token rotation, reuse rejection
+- `POST /api/auth/logout`: refresh-token revocation
+
+**Patients**
+- `GET /api/patients/:patientId`: authorized demographic access
+- `GET /api/patients/:patientId/clinical`: assignment- and consent-protected clinical access
+
+**Appointments and care workflows**
+- Appointment booking, listing, cancellation and status changes; provider availability; waitlist management
+- Status transitions: `scheduled -> checked_in -> in_progress -> completed`; scheduled and checked-in appointments may be cancelled according to policy
+- Encounters and clinical notes, prescriptions, laboratory orders, status and results
+
+**Interoperability (local demonstration only)**
+- Authenticated routes under `/api/interoperability/fhir` synchronize synthetic Patient, Appointment, Encounter and Observation resources to a local in-memory mock configured by `FHIR_BASE_URL`
+- See [docs/assessment/assessment-08-fhir-interoperability.md](docs/assessment/assessment-08-fhir-interoperability.md)
+
+**Notifications (sandbox only)**
+- Appointment booking and cancellation call explicit email/SMS sandbox adapters that never contact real providers
+
+**Analytics (synthetic data)**
+- API-key-protected appointment utilization, wait-time, laboratory turnaround and non-clinical population summaries
+
+**Role boundaries**
+- Receptionists manage appointment and demographic workflows but cannot access clinical notes or prescriptions
+- Billing staff cannot access clinical workflows
+- Lab technicians are limited to laboratory processing
+- Administrators do **not** automatically bypass patient-record protections
+
+## Security model
+
+Controls enforced by the backend for the covered workflows:
+
+- Server-side role authorization, patient ownership checks, provider care-assignment checks, and treatment-consent enforcement
+- Refresh tokens stored only as SHA-256 hashes, with rotation and reuse rejection
+- Append-only audit log for sensitive events, without credentials, tokens or clinical contents `[VERIFY: is append-only enforced in the database (trigger or revoked privileges), or only by application convention?]`
+- Database-enforced appointment conflict prevention `[VERIFY: exclusion constraint or unique index in migrations]`
+- Zod request validation, consistent error format `{ error: { code, message, requestId } }`, a request ID on every request, Pino structured logging
+
+**Known security trade-off:** the frontend keeps access and refresh tokens in browser **session storage** because the API uses bearer-token authentication. This is exposed to script injection (XSS) and is not appropriate for a production medical system; an httpOnly cookie approach would reduce that risk. Tokens are cleared on logout or failed refresh.
+
+This project makes no claim of compliance with any healthcare regulation. Never commit passwords, tokens, connection strings or real patient information.
+
+## Testing and CI
+
+```powershell
+# API
+npm.cmd run typecheck --workspace @medicore/api
+npm.cmd run build --workspace @medicore/api
+npm.cmd test --workspace @medicore/api -- --runInBand
+
+# Frontend
+npm.cmd run typecheck --workspace @medicore/web
+npm.cmd test --workspace @medicore/web -- --runInBand
+npm.cmd run build --workspace @medicore/web
+```
+
+API tests run against the running PostgreSQL service. The CI workflow ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs database migration, seed and verification, API typecheck/build/tests, frontend typecheck/tests/build, Python tests and compile checks, Compose validation and Docker builds on pushes and pull requests. `[VERIFY: link a green run URL here]`
+
+Verified test and artifact summaries: [docs/submission/evidence/test-results/](docs/submission/evidence/test-results/).
+
+## API documentation
 
 - OpenAPI: [docs/api/openapi.yaml](docs/api/openapi.yaml)
 - Postman collection: [docs/api/postman-collection.json](docs/api/postman-collection.json)
-- CI workflow: [.github/workflows/ci.yml](.github/workflows/ci.yml)
 - Assessment coverage: [docs/assessment/coverage-matrix.md](docs/assessment/coverage-matrix.md)
-- Submission evidence: [docs/assessment/evidence-checklist.md](docs/assessment/evidence-checklist.md)
+- Submission evidence checklist: [docs/assessment/evidence-checklist.md](docs/assessment/evidence-checklist.md)
 
-The CI workflow runs database migration/seed/verification, API typecheck/build/tests, frontend typecheck/tests/build, Python tests/compile checks, Compose validation and Docker builds on pushes and pull requests.
+## Evidence and screenshots
 
-## Synthetic analytics service
+The full evidence index is [docs/submission/MediCore_Project_Evidence_Report.md](docs/submission/MediCore_Project_Evidence_Report.md). The screenshots below come from the running application. Analytics, infrastructure and notification screenshots are listed as pending in the report rather than fabricated.
 
-The FastAPI analytics service is in `analytics/`. It provides API-key-protected appointment utilization, wait-time, laboratory turnaround and non-clinical population summaries. See [analytics/README.md](analytics/README.md) for setup and PowerShell examples. All analytics data must be synthetic.
+| Login | Appointment management | Appointment conflict prevention |
+|---|---|---|
+| ![Login](docs/submission/evidence/screenshots/03-login.png) | ![Appointments](docs/submission/evidence/screenshots/02-appointment-management.png) | ![Conflict prevention](docs/submission/evidence/screenshots/06-appointment-conflict-prevention.png) |
 
-## Security and data disclaimer
+| Authorized patient record | Clinical access denial | Lab technician dashboard |
+|---|---|---|
+| ![Patient record](docs/submission/evidence/screenshots/01-authorized-patient-record.png) | ![Access denial](docs/submission/evidence/screenshots/05-clinical-access-denial.png) | ![Lab dashboard](docs/submission/evidence/screenshots/04-lab-technician-dashboard.png) |
 
-The demonstrated security controls are implemented for the covered workflows. This project makes no healthcare regulatory compliance or clinical-use claim.
+| FHIR mock health (Postman) |
+|---|
+| ![FHIR mock health](docs/submission/evidence/screenshots/07-fhir-mock-health-postman.png) |
 
-MediCore is an educational capstone project and is not a production medical system. Development and demonstration data must be synthetic only. Never commit passwords, tokens, connection strings or real patient information. Security controls—including server-side role and record authorization, consent enforcement, refresh-token rotation, append-only audit logging and database-enforced appointment conflict prevention—are planned requirements for the implementation modules.
+**Demonstration video:** the planned five-minute walkthrough (login, role-aware navigation, patient authorization, appointments, clinical and laboratory workflows, analytics, FHIR synchronization, sandbox notifications) is **pending**. See [docs/submission/loom-link.md](docs/submission/loom-link.md).
+
+## Known limitations
+
+- No patient-directory (list), invoice, encounter-list or appointment-provider display endpoints; the UI uses authorized UUID lookup and shows explicit "unavailable" states. Billing is intentionally shown as unavailable.
+- FHIR integration is a **local in-memory mock**, not a real hospital FHIR server; no real-world interoperability is claimed.
+- Email and SMS adapters are **sandbox** implementations; no real messages are sent.
+- Access and refresh tokens live in browser session storage (see Security model).
+- Not deployed to production; no HTTPS termination, backups or monitoring beyond Docker Compose and logs.
+- No regulatory compliance claim of any kind.
+
+## Assessment status
+
+Per-assessment status, coverage and evidence are tracked in [docs/assessment/coverage-matrix.md](docs/assessment/coverage-matrix.md). `[VERIFY: keep that matrix in sync with this README; do not mark an assessment "done" if the evidence file says pending.]`
