@@ -12,6 +12,7 @@ Collect these artifacts before submission. This repository does not fabricate sc
 - [ ] Consent denial showing the backend response.
 - [ ] Encounter lookup, note/status workflow and prescription workflow.
 - [ ] Lab order status and result-entry workflow.
+- [ ] Lab duplicate-result regression: first final succeeds, repeated/concurrent final submissions return HTTP 409 with one stored final result, and one corrected result remains possible after final.
 - [ ] Analytics FastAPI endpoint and authenticated Express proxy response.
 - [ ] OpenAPI file and Postman collection walkthrough.
 - [ ] Passing GitHub Actions run.

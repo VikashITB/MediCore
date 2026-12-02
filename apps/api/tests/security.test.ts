@@ -223,6 +223,27 @@ describe('appointment and patient-care workflows', () => {
     expect(result.status).toBe(201);
     const patientB = await bearerFor('security.patient.b@medicore.test');
     expect((await request(app).get(`/api/lab-orders/${labOrderId}/results`).set('Authorization', `Bearer ${patientB}`)).status).toBe(404);
+    expect((await request(app).post(`/api/lab-orders/${labOrderId}/results`).set('Authorization', `Bearer ${lab}`).send({ resultValue: 'DEMO duplicate final', status: 'final' })).status).toBe(409);
+    const corrected = await request(app).post(`/api/lab-orders/${labOrderId}/results`).set('Authorization', `Bearer ${lab}`).send({ resultValue: 'DEMO corrected', status: 'corrected' });
+    expect(corrected.status).toBe(201);
+    expect((await request(app).post(`/api/lab-orders/${labOrderId}/results`).set('Authorization', `Bearer ${lab}`).send({ resultValue: 'DEMO duplicate corrected', status: 'corrected' })).status).toBe(409);
+    expect((await request(app).post(`/api/lab-orders/${labOrderId}/results`).set('Authorization', `Bearer ${lab}`).send({ resultValue: 'DEMO final after correction', status: 'final' })).status).toBe(409);
+    expect((await request(app).post(`/api/lab-orders/${labOrderId}/results`).set('Authorization', `Bearer ${patientB}`).send({ resultValue: 'DEMO unauthorized', status: 'preliminary' })).status).toBe(403);
+    const audits = await pool.query("SELECT count(*)::int AS count FROM audit_logs WHERE action = 'LAB_RESULT_CREATED' AND entity_type = 'lab_result'");
+    expect(audits.rows[0].count).toBeGreaterThanOrEqual(2);
+
+    const concurrentOrder = await request(app).post('/api/lab-orders').set('Authorization', `Bearer ${doctor}`).send({ encounterId, patientId: ids.patientA, testName: 'DEMO/SYNTHETIC concurrent panel', priority: 'routine' });
+    expect(concurrentOrder.status).toBe(201);
+    const concurrentId = concurrentOrder.body.labOrder.id as string;
+    await request(app).patch(`/api/lab-orders/${concurrentId}/status`).set('Authorization', `Bearer ${lab}`).send({ status: 'collected' });
+    await request(app).patch(`/api/lab-orders/${concurrentId}/status`).set('Authorization', `Bearer ${lab}`).send({ status: 'in_progress' });
+    const concurrent = await Promise.all([
+      request(app).post(`/api/lab-orders/${concurrentId}/results`).set('Authorization', `Bearer ${lab}`).send({ resultValue: 'DEMO concurrent final', status: 'final' }),
+      request(app).post(`/api/lab-orders/${concurrentId}/results`).set('Authorization', `Bearer ${lab}`).send({ resultValue: 'DEMO concurrent final', status: 'final' }),
+    ]);
+    expect(concurrent.map((response) => response.status).sort()).toEqual([201, 409]);
+    const stored = await pool.query("SELECT count(*)::int AS count FROM lab_results WHERE lab_order_id = $1 AND status = 'final'", [concurrentId]);
+    expect(stored.rows[0].count).toBe(1);
   });
 
   it('adds and cancels a waitlist entry', async () => {

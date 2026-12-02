@@ -8,7 +8,7 @@
 | 4 | Appointment workflow | `apps/api/src/routes/workflowRoutes.ts` | API tests and Postman | complete | Conflict prevention and lifecycle transitions. |
 | 5 | Patient access | `apps/api/src/routes/patientRoutes.ts` | Access-denial tests | complete | Patient directory listing is not implemented. |
 | 6 | Clinical workflow | API routes and `apps/web/app/(workspace)/clinical` | API tests and UI | partial | Encounter and prescription APIs exist; no paginated encounter list. |
-| 7 | Laboratory workflow | API routes and laboratory page | API tests and UI | complete | Order status and result entry are connected. |
+| 7 | Laboratory workflow | API routes and laboratory page | API duplicate/concurrency regression tests and UI | complete | Locked transactional result creation rejects duplicate final/corrected submissions while allowing one correction after a final result. Historical duplicates are preserved. |
 | 8 | Billing | `apps/web/app/(workspace)/billing` | Honest unavailable state | partial | Invoice endpoints do not exist. |
 | 9 | Analytics | `analytics/`, API proxy route | Python tests and Swagger | complete | Synthetic analytics plus authenticated Express proxy. |
 | 10 | Frontend integration | `apps/web` | RTL, typecheck, build | complete | Role-aware shell and API-backed screens. |

@@ -1,4 +1,5 @@
 import { pool } from '../db.js';
+import type { PoolClient } from 'pg';
 
 export async function recordAudit(input: {
   actorUserId?: string;
@@ -6,8 +7,9 @@ export async function recordAudit(input: {
   entityType: string;
   entityId?: string;
   requestId: string;
+  client?: PoolClient;
 }): Promise<void> {
-  await pool.query(
+  await (input.client ?? pool).query(
     `INSERT INTO audit_logs (actor_user_id, action, entity_type, entity_id, request_id)
      VALUES ($1, $2, $3, $4, $5)`,
     [input.actorUserId ?? null, input.action, input.entityType, input.entityId ?? null, input.requestId],

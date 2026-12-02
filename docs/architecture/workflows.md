@@ -30,3 +30,7 @@ stateDiagram-v2
 ```
 
 Appointment creation checks configured provider availability, then relies on PostgreSQL's GiST exclusion constraint for the final concurrency-safe overlap decision. Cancelling an appointment releases its half-open slot and evaluates the oldest matching waitlist entry, emitting a `MOCK` notification audit event.
+
+## Laboratory results
+
+Result creation is transactional. The API locks the parent `lab_orders` row with `SELECT ... FOR UPDATE` before inspecting existing results or inserting a new one. This serializes concurrent submissions without changing historical data. Preliminary results remain repeatable; a final result is allowed only when no final or corrected result exists. A corrected result is allowed after a final result, but only one corrected result may be recorded. Further final or corrected submissions return HTTP 409. Successful creations write `LAB_RESULT_CREATED` in the same transaction.
